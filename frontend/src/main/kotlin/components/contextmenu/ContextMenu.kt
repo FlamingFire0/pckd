@@ -2,7 +2,6 @@ package me.flamingo.pckd.frontend.components.contextmenu
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -103,7 +102,6 @@ fun ContextMenu(
                     true
                 } else false
             }
-            .focusable()
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {

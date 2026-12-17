@@ -8,27 +8,17 @@ import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.flamingo.pckd.backend.ResourceGroup
 import me.flamingo.pckd.backend.RootDirectory
 import me.flamingo.pckd.backend.key.Key
-import me.flamingo.pckd.frontend.components.Panes
-import me.flamingo.pckd.frontend.components.PanesState
-import me.flamingo.pckd.frontend.components.ScrollPane
-import me.flamingo.pckd.frontend.components.SmallButton
+import me.flamingo.pckd.frontend.components.*
 import me.flamingo.pckd.frontend.components.contextmenu.ContextAction
 import me.flamingo.pckd.frontend.components.tooltip.Tooltip
 import me.flamingo.pckd.frontend.components.tree.TreeEntry
@@ -61,35 +51,44 @@ class Editor(
     
     val keys = ObservableList(rootDirectory.groups)
     var selected: Key? by mutableStateOf(selected.takeIf { it in keys })
-    var selectedEntry = mutableStateOf<TreeEntry?>(null)
+    val selectedEntry = mutableStateOf<TreeEntry?>(null)
 
     var treeRoot: TreeGroup? by ComposeStateFlow(null)
 
     init {
-        DefaultScope.launch(Dispatchers.Default) {
-            treeRoot = loadTree()
-        }
+        loadTree()
     }
 
-    fun loadTree(): TreeGroup =
-        TreeGroup(
-            rootDirectory.name,
-            mergeable = false,
-            children = keys.toTree(
-                { it == selected },
-                selectedEntry,
-                {
-                    add(ContextAction("Remove") {
-                        removeKey(it.key)
-                    })
+    fun loadTree() {
+        DefaultScope.launch {
+            treeRoot = TreeGroup(
+                rootDirectory.name,
+                mergeable = false,
+                children = keys.toTree(
+                    { it == selected },
+                    selectedEntry,
+                    entryContextActions =  {
+                        add(ContextAction("Remove") {
+                            removeKey(it.key)
+                        })
+                    }
+                ) {
+                    if (this@Editor.selected == it) {
+                        this@Editor.selected = null
+                        selected = false
+
+                        selectedEntry.value = null
+                        return@toTree
+                    }
+
+                    selectedEntry.value?.selected = false
+                    selected = true
+                    selectedEntry.value = this
+                    this@Editor.selected = it
                 }
-            ) {
-                selectedEntry.value?.isSelected = false
-                isSelected = true
-                selectedEntry.value = this
-                selected = it
-            }
-        )
+            )
+        }
+    }
 
     fun addKey(key: Key) {
         keys.add(key)
@@ -98,6 +97,7 @@ class Editor(
 
     fun removeKey(key: Key) {
         keys.remove(key)
+        if(selected == key) selected = null
         updateKeys()
     }
 
@@ -105,7 +105,7 @@ class Editor(
         rootDirectory.groupsConfig.save()
 
         keys.invalidate()
-        treeRoot = loadTree()
+        loadTree() // TODO: Optimize
     }
     
     fun reload(): Editor {
@@ -129,9 +129,13 @@ class Editor(
     }
     
     @Composable
-    fun TopBar() = Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-
-        Spacer(Modifier.width(5.dp))
+    fun TopBar() = Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(5.dp)
+            .height(40.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         TopBarButton("Back", Icons.Rounded.KeyboardDoubleArrowLeft, Screen::back)
         Spacer(Modifier.width(7.dp))
         TopBarButton("Reload", Icons.Rounded.Refresh, ::reload)
@@ -141,28 +145,71 @@ class Editor(
         TopBarButton("Groups (JSON)", Icons.Rounded.DataObject) { 
             rootDirectory.groupsConfig.open(rootDirectory)
         }
-    }
-    
-    @Composable
-    fun EditorPane(content: @Composable () -> Unit) = Surface(
-        color = Mocha.mantle,
-        modifier = Modifier.fillMaxSize().padding(5.dp),
-        shape = Theme.Shapes.small
-    ) {
-        ScrollPane(Modifier.padding(10.dp)) {
-            content()
+        
+        Spacer(Modifier.weight(1f))
+
+        val selected = selected ?: return@Row
+        
+        Surface(
+            shape = Theme.Shapes.medium,
+            color = Mocha.mantle
+        ) {
+
+            AdaptiveText(
+                selected.collapse(),
+                Modifier.padding(10.dp)
+            )
         }
     }
     
     @Composable
-    fun SelectorPane() = EditorPane {
-        treeRoot?.content()
+    fun EditorPane(scroll: Pair<Boolean, Boolean>? = Pair(true, true), content: @Composable () -> Unit) = Surface(
+        color = Mocha.mantle,
+        modifier = Modifier.fillMaxSize().padding(5.dp),
+        shape = Theme.Shapes.small
+    ) {
+        if(scroll != null)
+            ScrollPane(Modifier.padding(10.dp), scroll) {
+                content()
+            }
+        else content()
     }
-    
+
+
+    @Composable
+    fun SelectorPane() = EditorPane(scroll = null) {
+        val searchQuery = remember { mutableStateOf("") }
+
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth()) {
+                SearchBar(searchQuery)
+            }
+
+            Spacer(Modifier.height(7.dp))
+
+            ScrollPane(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    treeRoot?.content(search = searchQuery.value.ifBlank { null })
+                }
+            }
+
+            Spacer(Modifier.height(7.dp))
+        }
+    }
+
+
     @Composable
     fun EditorPane() = EditorPane {
-        Row(Modifier.padding(20.dp)) {
-            val group = ResourceGroup(rootDirectory, selected ?: return@Row)
+        FlowRow(Modifier.padding(20.dp)) {
+            val group = ResourceGroup(rootDirectory, selected ?: return@FlowRow)
 
             GroupResourceView.Textures(group.textures)
             Spacer(Modifier.width(20.dp))

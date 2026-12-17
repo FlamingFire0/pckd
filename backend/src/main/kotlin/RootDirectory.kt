@@ -7,13 +7,8 @@ import me.flamingo.pckd.backend.resources.ModelResource
 import me.flamingo.pckd.backend.resources.TextureResource
 import me.flamingo.pckd.common.filesystem.Directory
 import me.flamingo.pckd.common.filesystem.File
-import me.flamingo.pckd.common.logger
 import java.nio.file.Path
-import kotlin.io.path.div
-import kotlin.io.path.extension
-import kotlin.io.path.isDirectory
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.walk
+import kotlin.io.path.*
 
 class RootDirectory(path: Path): Directory(path) {
     constructor(path: String) : this(Path.of(path))
@@ -29,12 +24,6 @@ class RootDirectory(path: Path): Directory(path) {
     val groups get() = groupsConfig()
     
     fun isValid() : Boolean = meta.exists()
-
-    init {
-        logger.info {
-            gatherAllKeys().toString()
-        }
-    }
 
     val allKey by lazy { gatherAllKeys() }
     

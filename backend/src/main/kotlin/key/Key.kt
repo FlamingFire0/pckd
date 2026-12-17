@@ -1,5 +1,7 @@
 package me.flamingo.pckd.backend.key
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
@@ -76,5 +78,37 @@ data class Key(
     fun resolve(text: String): Key {
         val text = text.trimStart(PATH_DELIMITER)
         return Key(namespace, "$value$PATH_DELIMITER$text")
+    }
+
+    fun collapse(): Flow<String> = flow {
+        val segments = value.split(PATH_DELIMITER)
+        val directories = segments.dropLast(1)
+        val last = segments.last()
+
+        fun build(namespaceText: String, k: Int, lastText: String): String {
+            val path = (directories.mapIndexed { i, d ->
+                if (i < k) d.take(1) else d
+            } + lastText).joinToString(PATH_DELIMITER.toString())
+
+            return "$namespaceText$NAMESPACE_DELIMITER$path"
+        }
+
+        // 1. Collapse directories
+        for (index in 0..directories.size) {
+            emit(build(namespace, index, last))
+        }
+
+        // 2. Collapse namespace
+        val namespaceShort = namespace.take(1)
+        emit(build(namespaceShort, directories.size, last))
+
+        // 3. Collapse filename progressively
+        for (kept in last.length - 1 downTo 0) {
+            val shortened = last.take((kept + 1) / 2) +
+                    "…" +
+                    last.takeLast(kept / 2)
+
+            emit(build(namespaceShort, directories.size, shortened))
+        }
     }
 }

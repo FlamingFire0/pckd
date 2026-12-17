@@ -5,6 +5,8 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -35,16 +37,24 @@ object App {
         Window(
             title = NAME,
             onCloseRequest = { exit(::exitApplication) },
-            icon = painterResource(Res.drawable.pckd)
+            icon = painterResource(Res.drawable.pckd),
         ) {
-            window.minimumSize = Dimension(500, 350)
-            
             Theme.Provider {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colors.background
                 ) {
-                    Screen.Render()
+                    window.minimumSize = with(LocalDensity.current) {
+                        Dimension(
+                            750 .dp.roundToPx(),
+                            500.dp.roundToPx()
+                        )
+                    }
+
+                    ErrorHandler.guard {
+                        Screen.Render()
+                    }
+
                     ErrorDialog()
                 }
             }

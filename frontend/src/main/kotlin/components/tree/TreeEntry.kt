@@ -27,23 +27,26 @@ import org.jetbrains.compose.resources.painterResource
 
 class TreeEntry(
     val name: String,
-    val key: Key,
+    override val key: Key,
     override var parent: TreeGroup?,
     selected: Boolean = false,
     val contextActions: MutableList<ContextAction>.(TreeEntry) -> Unit = {},
-    val onClick: (TreeEntry) -> Unit = {}, 
-) : TreeElement {
-    var isSelected by mutableStateOf(selected)
+    var onClick: (TreeEntry) -> Unit = {},
+) : TreeElement() {
+    override var selected by mutableStateOf(selected)
 
     override fun name(): String = name
 
+    override fun matchesQuery(search: String): Boolean = key.toString().contains(search, ignoreCase = true)
+
     @Composable
-    override fun content(depth: Int) {
-        val color = if(isSelected) Mocha.blue else Color.Unspecified
-        val backgroundColor = if(isSelected) Mocha.surface0 else Color.Transparent
-        
-        
-        
+    override fun content(depth: Int, search: String?) {
+        if (search != null && !matchesQuery(search)) return
+
+        val color = if (selected) Mocha.blue else Color.Unspecified
+        val backgroundColor = if (selected) Mocha.surface0 else Color.Transparent
+
+
         ContextMenu(mutableListOf<ContextAction>().apply { contextActions(this@TreeEntry) }) {
             FocusBox(
                 left  = FocusBox::moveUp,

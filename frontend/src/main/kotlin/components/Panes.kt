@@ -77,35 +77,58 @@ fun Panes(
     }
 }
 
+
 @Composable
-fun ScrollPane(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun ScrollPane(
+    modifier: Modifier = Modifier,
+    scroll: Pair<Boolean, Boolean> = Pair(true, true),
+    content: @Composable () -> Unit
+) {
+    val (verticalEnabled, horizontalEnabled) = scroll
+
     val vScroll = rememberScrollState()
     val hScroll = rememberScrollState()
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val paneWidth = maxWidth
         val paneHeight = maxHeight
-        
-        Box(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(vScroll)
-                .horizontalScroll(hScroll)
-        ) {
-            // Natural size, but never smaller than the pane (so fillMax* content still fills it)
-            Box(Modifier.widthIn(min = paneWidth).width(IntrinsicSize.Max).heightIn(min = paneHeight)) { content() }
+
+        var contentModifier = Modifier.fillMaxSize()
+
+        if (verticalEnabled) {
+            contentModifier = contentModifier.verticalScroll(vScroll)
         }
 
-        if (vScroll.maxValue > 0) {
+        if (horizontalEnabled) {
+            contentModifier = contentModifier.horizontalScroll(hScroll)
+        }
+
+        Box(contentModifier) {
+            Box(
+                Modifier
+                    .widthIn(min = paneWidth)
+                    .width(IntrinsicSize.Max)
+                    .heightIn(min = paneHeight)
+            ) {
+                content()
+            }
+        }
+
+        if (verticalEnabled && vScroll.maxValue > 0) {
             VerticalScrollbar(
                 rememberScrollbarAdapter(vScroll),
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
             )
         }
-        if (hScroll.maxValue > 0) {
+
+        if (horizontalEnabled && hScroll.maxValue > 0) {
             HorizontalScrollbar(
                 rememberScrollbarAdapter(hScroll),
-                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
             )
         }
     }
